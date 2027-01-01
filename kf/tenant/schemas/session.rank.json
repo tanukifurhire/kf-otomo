@@ -104,6 +104,27 @@
               "maximum": 1000000
             }
           },
+          "tier_outcomes": {
+            "type": "object",
+            "title": "Outcomes per tier",
+            "maxProperties": 32,
+            "description": "Replaces the top-level tier_outcomes for this rule type as a whole. Omit to keep the top-level value.",
+            "propertyNames": {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "maxProperties": 32,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,31}$"
+              },
+              "additionalProperties": {
+                "type": "integer",
+                "minimum": -1000000,
+                "maximum": 1000000
+              }
+            }
+          },
           "outcome_limits": {
             "type": "object",
             "title": "Outcome limits",
@@ -150,6 +171,27 @@
             "title": "Protected",
             "description": "Optional. A player who holds points in this tier or above it is never taken below its min_points by an award, so whatever reaching it unlocks stays unlocked. Default false."
           }
+        }
+      }
+    },
+    "tier_outcomes": {
+      "type": "object",
+      "title": "Outcomes per tier",
+      "maxProperties": 32,
+      "description": "Optional. Keyed by a tier key, then by an outcome name from outcomes: what that outcome is worth to a player who holds that tier before the award. A tier or name left out keeps the value in outcomes.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,31}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "maxProperties": 32,
+        "propertyNames": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}$"
+        },
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       }
     },

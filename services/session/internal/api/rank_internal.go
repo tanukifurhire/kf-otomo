@@ -157,6 +157,7 @@ func (h *Handlers) AwardRankPoints(w http.ResponseWriter, r *http.Request) {
 		Delta:    delta,
 		Key:      key,
 		UpTo:     upTo,
+		Outcome:  body.Outcome,
 	}, *table)
 	switch {
 	case errors.Is(err, store.ErrRankPlayerNotFound):

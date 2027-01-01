@@ -58,6 +58,9 @@ type RankAward struct {
 	// UpTo, when set, is the outcome's limit (rank.Policy.OutcomeLimits): a player at or above
 	// it is not moved, and one below it is moved no further than it.
 	UpTo *int
+	// Outcome is the name the caller reported, empty for an award by delta. When the policy's
+	// tier_outcomes prices it for the tier the player holds, that replaces Delta.
+	Outcome string
 }
 
 // RankAwardResult is a row after the award, and whether this call changed it. Applied is
@@ -513,14 +516,15 @@ func (d *DB) RankStanding(ctx context.Context, playerID uuid.UUID, ruleType stri
 // AwardRankPoints applies in to the player's row for its rule type, deriving the tier from
 // table.
 //
-// The order inside the transaction matters. The key is claimed first: a replay conflicts on
-// the award's primary key, inserts nothing, and the answer is the row as it stands. The
-// claim and the change commit together, so an award that fails partway leaves neither a
-// claimed key nor a changed total. Then the rank row is made to exist (an insert that
+// The order inside the transaction matters. The rank row is made to exist (an insert that
 // conflicts and does nothing when a concurrent award created it first) and locked
 // (FOR UPDATE) before it is read, so two awards arriving at once add in sequence rather than
 // one overwriting the other — including the first two awards a player ever gets, when there
-// is no row yet for either to lock.
+// is no row yet for either to lock. An outcome priced by tier_outcomes depends on the tier
+// held before the award, so its delta is chosen from the locked total. Then the key is
+// claimed: a replay conflicts on the award's primary key, inserts nothing, and the answer is
+// the row as it stands. The claim and the change commit together, so an award that fails
+// partway leaves neither a claimed key nor a changed total.
 //
 // The rule type's policy (table.Policy) says where the arithmetic starts and stops: a first
 // award adds to start_points rather than to zero, and the result is clamped to [floor,
@@ -544,30 +548,6 @@ func (d *DB) AwardRankPoints(ctx context.Context, in RankAward, table rank.Table
 		}
 		if !exists {
 			return ErrRankPlayerNotFound
-		}
-
-		var claimed bool
-		err := tx.QueryRow(ctx,
-			`INSERT INTO player_rank_award (award_key, player_id, rule_type, delta)
-			 VALUES ($1, $2, $3, $4)
-			 ON CONFLICT (award_key, player_id, rule_type) DO NOTHING
-			 RETURNING true`,
-			in.Key, in.PlayerID.String(), in.RuleType, in.Delta).Scan(&claimed)
-		if errors.Is(err, pgx.ErrNoRows) {
-			// The key was already applied. The row it wrote is there, because the two are
-			// one transaction.
-			r, err := rankRow(ctx, tx, in.PlayerID, in.RuleType)
-			if errors.Is(err, ErrRankNotFound) {
-				return fmt.Errorf("store: award %q is claimed but its row is missing", in.Key)
-			}
-			if err != nil {
-				return err
-			}
-			out = RankAwardResult{Rank: r, Applied: false}
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("store: claim the award: %w", err)
 		}
 
 		// There has to be a row to lock before it can be locked: a first award inserts it at
@@ -597,16 +577,36 @@ func (d *DB) AwardRankPoints(ctx context.Context, in RankAward, table rank.Table
 			return fmt.Errorf("store: lock rank: %w", err)
 		}
 
-		next = policy.Clamp(points + in.Delta)
-		// A protected tier the player has reached holds them: no award takes them below it.
-		next = max(next, min(points, table.ProtectedFloor(points)))
-		if in.UpTo != nil {
-			if points >= *in.UpTo {
-				next = points
-			} else {
-				next = min(next, *in.UpTo)
-			}
+		delta := in.Delta
+		if d, ok := policy.OutcomeDelta(table.TierFor(points), in.Outcome); ok {
+			delta = d
 		}
+
+		var claimed bool
+		err := tx.QueryRow(ctx,
+			`INSERT INTO player_rank_award (award_key, player_id, rule_type, delta)
+			 VALUES ($1, $2, $3, $4)
+			 ON CONFLICT (award_key, player_id, rule_type) DO NOTHING
+			 RETURNING true`,
+			in.Key, in.PlayerID.String(), in.RuleType, delta).Scan(&claimed)
+		if errors.Is(err, pgx.ErrNoRows) {
+			// The key was already applied. The row it wrote is there, because the two are
+			// one transaction.
+			r, err := rankRow(ctx, tx, in.PlayerID, in.RuleType)
+			if errors.Is(err, ErrRankNotFound) {
+				return fmt.Errorf("store: award %q is claimed but its row is missing", in.Key)
+			}
+			if err != nil {
+				return err
+			}
+			out = RankAwardResult{Rank: r, Applied: false}
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("store: claim the award: %w", err)
+		}
+
+		next = table.Apply(in.RuleType, points, delta, in.UpTo)
 		tier = table.TierFor(next)
 		if err := tx.QueryRow(ctx,
 			`UPDATE player_rank

@@ -42,6 +42,14 @@
 // of the four for one rule type, replacing that key wholesale. A document without these keys
 // behaves exactly as it did before they existed. See Policy.
 //
+// tier_outcomes makes an outcome worth a different delta per tier, keyed by tier key and then
+// outcome name:
+//
+//	"tier_outcomes": { "bronze": { "win": 30 }, "gold": { "win": 10, "loss": -25 } }
+//
+// The tier is the one the player holds before the award. A tier or a name it leaves out keeps
+// the flat value in outcomes, which still declares every outcome there is.
+//
 // Until a release carries the namespace, Defaults applies, and it is deliberately one
 // tier: Session invents no thresholds of its own, so every player is in the lowest tier
 // while points accumulate. A game that wants tiers publishes them.
@@ -112,6 +120,21 @@ type Policy struct {
 	// them past it. A casual mode that may lift players to a tier but not beyond it, and cannot
 	// touch anyone already above it, is one limit on each of its outcomes.
 	OutcomeLimits map[string]int
+	// TierOutcomes replaces an outcome's delta for players in a tier: tier key, then outcome
+	// name. What it leaves out keeps the delta in Outcomes.
+	TierOutcomes map[string]map[string]int
+}
+
+// OutcomeDelta is what outcome is worth to a player in tier, and whether the policy declares it.
+func (p Policy) OutcomeDelta(tier, outcome string) (int, bool) {
+	d, ok := p.Outcomes[outcome]
+	if !ok {
+		return 0, false
+	}
+	if t, ok := p.TierOutcomes[tier][outcome]; ok {
+		return t, true
+	}
+	return d, true
 }
 
 // Limit returns the limit declared for outcome, if any.
@@ -138,6 +161,18 @@ func (p Policy) clone() Policy {
 	}
 	out.Outcomes = maps.Clone(p.Outcomes)
 	out.OutcomeLimits = maps.Clone(p.OutcomeLimits)
+	out.TierOutcomes = cloneTierOutcomes(p.TierOutcomes)
+	return out
+}
+
+func cloneTierOutcomes(in map[string]map[string]int) map[string]map[string]int {
+	if in == nil {
+		return nil
+	}
+	out := make(map[string]map[string]int, len(in))
+	for tier, outcomes := range in {
+		out[tier] = maps.Clone(outcomes)
+	}
 	return out
 }
 
@@ -150,6 +185,8 @@ type policyFields struct {
 	Outcomes    map[string]int `json:"outcomes"`
 	// OutcomeLimits is stated per outcome name; see Policy.OutcomeLimits.
 	OutcomeLimits map[string]int `json:"outcome_limits"`
+	// TierOutcomes is stated per tier key and outcome name; see Policy.TierOutcomes.
+	TierOutcomes map[string]map[string]int `json:"tier_outcomes"`
 }
 
 // overlay returns base with every key f states replacing the base's, wholesale: an outcomes
@@ -171,6 +208,9 @@ func (f policyFields) overlay(base Policy) Policy {
 	}
 	if f.OutcomeLimits != nil {
 		out.OutcomeLimits = maps.Clone(f.OutcomeLimits)
+	}
+	if f.TierOutcomes != nil {
+		out.TierOutcomes = cloneTierOutcomes(f.TierOutcomes)
 	}
 	return out
 }
@@ -348,6 +388,17 @@ func (t *Table) validatePolicy(check func(ok bool, format string, args ...any)) 
 			limit := p.OutcomeLimits[name]
 			check(limit >= 0 && limit <= maxPoints, "%soutcome_limits[%q] is %d, want 0 to %d", n, name, limit, maxPoints)
 		}
+		for _, key := range slices.Sorted(maps.Keys(p.TierOutcomes)) {
+			check(slices.ContainsFunc(t.tiers, func(tier Tier) bool { return tier.Key == key }),
+				"%stier_outcomes[%q] is not one of the tiers", n, key)
+			for _, name := range slices.Sorted(maps.Keys(p.TierOutcomes[key])) {
+				_, declared := p.Outcomes[name]
+				check(declared, "%stier_outcomes[%q][%q] names an outcome this policy does not declare", n, key, name)
+				delta := p.TierOutcomes[key][name]
+				check(delta >= -MaxDelta && delta <= MaxDelta,
+					"%stier_outcomes[%q][%q] is %d, want %d to %d", n, key, name, delta, -MaxDelta, MaxDelta)
+			}
+		}
 	}
 }
 
@@ -361,6 +412,22 @@ func (t *Table) ProtectedFloor(points int) int {
 		}
 	}
 	return floor
+}
+
+// Apply is the total an award of delta leaves a player holding points in ruleType: clamped to
+// the floor and ceiling, held by any protected tier already reached, and bounded by upTo (an
+// outcome limit) when it is not nil.
+func (t *Table) Apply(ruleType string, points, delta int, upTo *int) int {
+	next := t.effective(ruleType).Clamp(points + delta)
+	// A protected tier the player has reached holds them: no award takes them below it.
+	next = max(next, min(points, t.ProtectedFloor(points)))
+	if upTo != nil {
+		if points >= *upTo {
+			return points
+		}
+		next = min(next, *upTo)
+	}
+	return next
 }
 
 // Tiers returns the ladder, lowest first, as a copy no caller can use to change the Table.
