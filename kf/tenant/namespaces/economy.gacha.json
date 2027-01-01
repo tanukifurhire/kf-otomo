@@ -2319,7 +2319,7 @@
       "duplicates": {
         "policy": "copy_currency",
         "currency": "disc_force",
-        "amount": 25,
+        "amount": 250,
         "copy_item": "disc_copy:{id}"
       }
     },
@@ -2999,7 +2999,7 @@
       "duplicates": {
         "policy": "copy_currency",
         "currency": "disc_force",
-        "amount": 25,
+        "amount": 250,
         "copy_item": "disc_copy:{id}"
       }
     },
@@ -3679,7 +3679,7 @@
       "duplicates": {
         "policy": "copy_currency",
         "currency": "disc_force",
-        "amount": 25,
+        "amount": 250,
         "copy_item": "disc_copy:{id}"
       }
     },
@@ -3729,7 +3729,7 @@
       "duplicates": {
         "policy": "copy_currency",
         "currency": "disc_force",
-        "amount": 25,
+        "amount": 250,
         "copy_item": "disc_copy:{id}"
       }
     }
