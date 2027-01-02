@@ -103,6 +103,48 @@
       "counter": "battle.kill"
     },
     {
+      "id": "mission.daily.premium.play",
+      "term": {
+        "kind": "daily",
+        "reset_hour": 4
+      },
+      "steps": [
+        {
+          "class": "mission.daily.premium.play.5",
+          "target": 5
+        }
+      ],
+      "counter": "battle.play"
+    },
+    {
+      "id": "mission.daily.premium.win",
+      "term": {
+        "kind": "daily",
+        "reset_hour": 4
+      },
+      "steps": [
+        {
+          "class": "mission.daily.premium.win.2",
+          "target": 2
+        }
+      ],
+      "counter": "battle.win"
+    },
+    {
+      "id": "mission.daily.premium.kill",
+      "term": {
+        "kind": "daily",
+        "reset_hour": 4
+      },
+      "steps": [
+        {
+          "class": "mission.daily.premium.kill.20",
+          "target": 20
+        }
+      ],
+      "counter": "battle.kill"
+    },
+    {
       "id": "mission.lifetime.win",
       "term": {
         "kind": "lifetime"

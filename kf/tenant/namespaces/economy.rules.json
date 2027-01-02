@@ -2793,6 +2793,24 @@
         "currency": "jetcoin"
       }
     ],
+    "mission.daily.premium.play.5": [
+      {
+        "amount": 100,
+        "currency": "jetcoin"
+      }
+    ],
+    "mission.daily.premium.win.2": [
+      {
+        "amount": 150,
+        "currency": "jetcoin"
+      }
+    ],
+    "mission.daily.premium.kill.20": [
+      {
+        "amount": 100,
+        "currency": "jetcoin"
+      }
+    ],
     "mission.weekly.win.10": [
       {
         "amount": 1200,
@@ -4031,6 +4049,16 @@
         "currency": "disc_force"
       }
     ],
+    "match.reward.win.premium": [
+      {
+        "amount": 800,
+        "currency": "player_exp"
+      },
+      {
+        "amount": 300,
+        "currency": "disc_force"
+      }
+    ],
     "match.reward.loss": [
       {
         "amount": 400,
@@ -4038,6 +4066,16 @@
       },
       {
         "amount": 100,
+        "currency": "disc_force"
+      }
+    ],
+    "match.reward.loss.premium": [
+      {
+        "amount": 400,
+        "currency": "player_exp"
+      },
+      {
+        "amount": 150,
         "currency": "disc_force"
       }
     ],
@@ -4111,8 +4149,8 @@
   ],
   "entitlements": {
     "capsule": {
-      "description": "A battle capsule waiting in one of the player's three capsule slots; claimable from available_at.",
-      "max_open": 3,
+      "description": "A battle capsule waiting in one of the player's six capsule slots; claimable from available_at.",
+      "max_open": 6,
       "classes": [
         "match.capsule.wooden",
         "match.capsule.wooden.2",

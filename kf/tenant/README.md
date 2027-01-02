@@ -33,12 +33,23 @@ per rule family (`badge.*`); `economy.rules` declares an `honor:<id>` item per b
 Do not edit those members by hand; change the catalog and regenerate. The mapping and the list of
 what is not ported is `docs/OTOMO_BADGES.md` in the Kick-Flight repository.
 
+## Battle rewards
+
+`match.reward.win` and `match.reward.loss` are what a battle pays. The adapter posts `<class>.premium` for a Flight Pass
+holder: the same experience and 1.5 times the Disc Force ("50% Disc Force earnings multiplier in all battles"). Change a
+base amount and its premium one together. The grant's key is the base class and the battle entry, whichever class pays.
+
+## Flight Pass daily missions
+
+`mission.daily.premium.play`, `.win` and `.kill` are ordinary daily tracks here: economy has no pass gate. The adapter
+decides who sees and claims them (`EconomyMissions.Served`); a change of target or reward changes its table too.
+
 ## Capsule policy
 
 When a battle earns a capsule, which kind and how many discs, how long it waits and who may skip the wait are
 `economy.rules`, not adapter code:
 
-- `entitlements.capsule` is the kind: at most 3 open (the game's three slots), the classes it may pay, and a `delay` window of
+- `entitlements.capsule` is the kind: at most 6 open (the game's six slots with the Flight Pass, which every account has), the classes it may pay, and a `delay` window of
   10 minutes to 6 hours around the real timers.
 - `entitlement_triggers[0]` makes one capsule per verified battle and draws which: wooden with 1 or 2 discs (30 each), standard with
   2 (30), golden with 4 or 5 (5 each).
